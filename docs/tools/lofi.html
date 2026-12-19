@@ -1,0 +1,570 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Cozy Lo-Fi Space</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@300;400;500;600&family=Space+Grotesk:wght@300;400;500;700&display=swap" rel="stylesheet">
+  <style>
+    :root {
+      --bg-dim: 0.35;
+      --bg-blur: 0px;
+      --card-bg: rgba(18, 20, 32, 0.72);
+      --card-border: rgba(255, 255, 255, 0.12);
+      --text-main: #f5f5f7;
+      --text-muted: rgba(255, 255, 255, 0.6);
+      --accent: #fbc2eb;
+      --accent-gradient: linear-gradient(135deg, #a18cd1 0%, #fbc2eb 100%);
+      --radius: 18px;
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; user-select: none; }
+    body { font-family: 'Plus Jakarta Sans', sans-serif; height: 100vh; width: 100vw; overflow: hidden; color: var(--text-main); background-color: #0b0c10; position: relative; }
+    #bg-container { position: absolute; inset: 0; background-size: cover; background-position: center; background-repeat: no-repeat; transition: background-image 0.6s ease-in-out; z-index: 0; }
+    #bg-overlay { position: absolute; inset: 0; background-color: rgba(0, 0, 0, var(--bg-dim)); backdrop-filter: blur(var(--bg-blur)); transition: background-color 0.3s, backdrop-filter 0.3s; z-index: 1; }
+    .app-viewport { position: relative; z-index: 10; height: 100%; width: 100%; display: flex; flex-direction: column; justify-content: space-between; padding: 24px 32px; transition: opacity 0.35s ease, transform 0.35s ease; }
+    .app-viewport.zen-hidden { opacity: 0; pointer-events: none; transform: scale(1.02); }
+    #zen-restore-btn { position: fixed; top: 24px; right: 28px; z-index: 99999; background: rgba(18, 20, 32, 0.85); backdrop-filter: blur(16px); border: 1px solid rgba(255, 255, 255, 0.25); color: var(--text-main); padding: 10px 18px; border-radius: 30px; font-size: 0.85rem; font-weight: 500; cursor: pointer; display: none; align-items: center; gap: 8px; box-shadow: 0 10px 30px rgba(0, 0, 0, 0.5); transition: all 0.2s ease; }
+    #zen-restore-btn:hover { background: rgba(255, 255, 255, 0.2); transform: translateY(-2px); }
+    header { display: flex; justify-content: space-between; align-items: center; }
+    .brand { display: flex; align-items: center; gap: 12px; background: var(--card-bg); backdrop-filter: blur(14px); padding: 8px 18px; border-radius: 40px; border: 1px solid var(--card-border); }
+    .brand-dot { width: 10px; height: 10px; background: #4ade80; border-radius: 50%; box-shadow: 0 0 10px #4ade80; animation: pulse 2s infinite ease-in-out; }
+    @keyframes pulse { 0%, 100% { opacity: 0.5; transform: scale(0.9); } 50% { opacity: 1; transform: scale(1.1); } }
+    .brand-title { font-size: 0.95rem; font-weight: 500; letter-spacing: 0.5px; }
+    .header-actions { display: flex; align-items: center; gap: 12px; }
+    .icon-btn { background: var(--card-bg); border: 1px solid var(--card-border); color: var(--text-main); width: 44px; height: 44px; border-radius: 50%; display: inline-flex; align-items: center; justify-content: center; cursor: pointer; backdrop-filter: blur(14px); transition: all 0.25s ease; }
+    .icon-btn:hover { background: rgba(255, 255, 255, 0.2); transform: translateY(-2px); }
+    .center-container { position: absolute; top: 50%; left: 50%; transform: translate(-50%, -50%); text-align: center; pointer-events: none; }
+    .clock-widget { padding: 24px 44px; border-radius: 28px; background: rgba(10, 12, 24, 0.4); border: 1px solid rgba(255, 255, 255, 0.1); backdrop-filter: blur(20px); display: inline-block; box-shadow: 0 20px 50px rgba(0,0,0,0.35); }
+    .clock-time { font-family: 'Space Grotesk', sans-serif; font-size: 5.5rem; font-weight: 700; letter-spacing: -2px; line-height: 1; text-shadow: 0 4px 20px rgba(0, 0, 0, 0.5); }
+    .clock-date { margin-top: 10px; font-size: 1.05rem; font-weight: 400; color: var(--text-muted); letter-spacing: 2px; text-transform: uppercase; }
+    .pomo-display { margin-top: 14px; font-size: 1rem; color: #ffd166; display: none; font-weight: 600; letter-spacing: 1px; }
+    footer { display: flex; justify-content: center; align-items: center; }
+    .dock { background: var(--card-bg); backdrop-filter: blur(20px); border: 1px solid var(--card-border); border-radius: 40px; padding: 6px 14px; display: flex; align-items: center; gap: 8px; box-shadow: 0 16px 36px rgba(0, 0, 0, 0.35); }
+    .dock-btn { background: transparent; border: none; color: var(--text-main); padding: 10px 16px; border-radius: 30px; font-size: 0.9rem; font-weight: 500; cursor: pointer; display: flex; align-items: center; gap: 8px; transition: all 0.2s ease; }
+    .dock-btn:hover { background: rgba(255, 255, 255, 0.12); }
+    .dock-btn.active { background: rgba(255, 255, 255, 0.2); border: 1px solid rgba(255, 255, 255, 0.15); }
+    .panel { position: fixed; bottom: 96px; background: var(--card-bg); backdrop-filter: blur(24px); border: 1px solid var(--card-border); border-radius: var(--radius); padding: 22px; box-shadow: 0 24px 60px rgba(0, 0, 0, 0.45); z-index: 50; opacity: 0; pointer-events: none; transform: translateY(15px) scale(0.96); transition: all 0.25s cubic-bezier(0.16, 1, 0.3, 1); }
+    .panel.open { opacity: 1; transform: translateY(0) scale(1); pointer-events: all; }
+    #music-panel, #sound-panel { left: 50%; transform: translate(-50%, 15px) scale(0.96); width: 420px; }
+    #music-panel.open, #sound-panel.open { transform: translate(-50%, 0) scale(1); }
+    #bg-panel { left: 50%; transform: translate(-50%, 15px) scale(0.96); width: 440px; }
+    #bg-panel.open { transform: translate(-50%, 0) scale(1); }
+    .panel-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 16px; padding-bottom: 10px; border-bottom: 1px solid rgba(255, 255, 255, 0.08); }
+    .panel-title { font-size: 1.05rem; font-weight: 600; display: flex; align-items: center; gap: 8px; }
+    .panel-close { cursor: pointer; opacity: 0.6; transition: opacity 0.2s; }
+    .panel-close:hover { opacity: 1; }
+    .music-player-card { background: rgba(255, 255, 255, 0.06); border-radius: 14px; padding: 16px; border: 1px solid rgba(255, 255, 255, 0.08); margin-bottom: 14px; display: flex; flex-direction: column; gap: 12px; }
+    .station-info { display: flex; align-items: center; justify-content: space-between; }
+    .station-name { font-weight: 600; font-size: 0.95rem; }
+    .station-status { font-size: 0.75rem; color: #4ade80; background: rgba(74, 222, 128, 0.15); padding: 2px 8px; border-radius: 12px; }
+    .player-controls { display: flex; align-items: center; justify-content: center; gap: 16px; }
+    .play-btn-main { width: 46px; height: 46px; border-radius: 50%; background: var(--accent-gradient); border: none; color: #121212; display: flex; align-items: center; justify-content: center; cursor: pointer; box-shadow: 0 4px 15px rgba(251, 194, 235, 0.4); transition: transform 0.2s ease; }
+    .play-btn-main:hover { transform: scale(1.08); }
+    .sound-list { display: flex; flex-direction: column; gap: 12px; max-height: 290px; overflow-y: auto; padding-right: 4px; }
+    .sound-item { display: flex; align-items: center; gap: 12px; background: rgba(255, 255, 255, 0.04); padding: 8px 12px; border-radius: 12px; border: 1px solid rgba(255, 255, 255, 0.05); }
+    .sound-item.active { background: rgba(255, 255, 255, 0.12); border-color: rgba(255, 255, 255, 0.25); }
+    .sound-btn { background: rgba(255, 255, 255, 0.1); border: none; color: var(--text-main); width: 36px; height: 36px; border-radius: 50%; display: flex; align-items: center; justify-content: center; cursor: pointer; font-size: 1.1rem; transition: background 0.2s; }
+    .sound-item.active .sound-btn { background: #fff; color: #111; }
+    .sound-info { flex: 1; }
+    .sound-name { font-size: 0.85rem; font-weight: 500; margin-bottom: 5px; display: flex; justify-content: space-between; }
+    input[type="range"] { -webkit-appearance: none; appearance: none; width: 100%; height: 4px; background: rgba(255, 255, 255, 0.2); border-radius: 4px; outline: none; }
+    input[type="range"]::-webkit-slider-thumb { -webkit-appearance: none; width: 14px; height: 14px; border-radius: 50%; background: #fff; cursor: pointer; }
+    .bg-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; margin-bottom: 16px; }
+    .bg-card { aspect-ratio: 16/10; border-radius: 10px; background-size: cover; background-position: center; cursor: pointer; border: 2px solid transparent; transition: all 0.2s; }
+    .bg-card:hover { transform: scale(1.03); }
+    .bg-card.active { border-color: #fbc2eb; box-shadow: 0 0 12px rgba(251, 194, 235, 0.4); }
+    .custom-input-box { display: flex; flex-direction: column; gap: 10px; padding-top: 12px; border-top: 1px solid rgba(255, 255, 255, 0.08); }
+    .input-field { width: 100%; background: rgba(255, 255, 255, 0.07); border: 1px solid rgba(255, 255, 255, 0.15); padding: 9px 12px; border-radius: 10px; color: #fff; font-size: 0.85rem; outline: none; }
+    .file-upload-label { background: rgba(255, 255, 255, 0.08); border: 1px dashed rgba(255, 255, 255, 0.3); padding: 9px; border-radius: 10px; text-align: center; cursor: pointer; font-size: 0.85rem; }
+    .modal-overlay { position: fixed; inset: 0; background: rgba(0,0,0,0.65); backdrop-filter: blur(8px); z-index: 1000; display: flex; align-items: center; justify-content: center; opacity: 0; pointer-events: none; transition: opacity 0.3s ease; }
+    .modal-overlay.open { opacity: 1; pointer-events: all; }
+    .modal { background: #141724; border: 1px solid var(--card-border); border-radius: 20px; width: 440px; padding: 24px 28px; box-shadow: 0 30px 70px rgba(0, 0, 0, 0.6); transform: scale(0.95); transition: transform 0.25s ease; }
+    .modal-overlay.open .modal { transform: scale(1); }
+    .setting-row { display: flex; justify-content: space-between; align-items: center; padding: 12px 0; border-bottom: 1px solid rgba(255, 255, 255, 0.06); }
+    .setting-label { font-size: 0.95rem; font-weight: 500; }
+    .setting-desc { font-size: 0.8rem; color: var(--text-muted); margin-top: 2px; }
+    .switch { position: relative; display: inline-block; width: 44px; height: 24px; }
+    .switch input { opacity: 0; width: 0; height: 0; }
+    .slider { position: absolute; cursor: pointer; inset: 0; background-color: rgba(255, 255, 255, 0.2); transition: .3s; border-radius: 24px; }
+    .slider:before { position: absolute; content: ""; height: 18px; width: 18px; left: 3px; bottom: 3px; background-color: white; transition: .3s; border-radius: 50%; }
+    input:checked + .slider { background: #a18cd1; }
+    input:checked + .slider:before { transform: translateX(20px); }
+    ::-webkit-scrollbar { width: 5px; }
+    ::-webkit-scrollbar-thumb { background: rgba(255,255,255,0.2); border-radius: 3px; }
+  </style>
+</head>
+<body>
+  <div id="bg-container"></div>
+  <div id="bg-overlay"></div>
+  <button id="zen-restore-btn" title="Exit Zen Mode">
+    <svg width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/><circle cx="12" cy="12" r="3"/></svg>
+    <span>Show UI</span>
+  </button>
+  <div class="app-viewport" id="viewport">
+    <header>
+      <div class="brand">
+        <div class="brand-dot"></div>
+        <span class="brand-title">lofi place</span>
+      </div>
+      <div class="header-actions">
+        <button id="timer-toggle-btn" class="icon-btn" title="Start/Pause Focus Timer">
+          <svg width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></svg>
+        </button>
+        <button id="zen-btn" class="icon-btn" title="Hide UI (Zen Mode)">
+          <svg width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path d="M17.94 17.94A10.07 10.07 0 0 1 12 20c-7 0-11-8-11-8a18.45 18.45 0 0 1 5.06-5.94M9.9 4.24A9.12 9.12 0 0 1 12 4c7 0 11 8 11 8a18.5 18.5 0 0 1-2.16 3.19m-6.72-1.07a3 3 0 1 1-4.24-4.24"/><line x1="1" y1="1" x2="23" y2="23"/></svg>
+        </button>
+        <button id="settings-btn" class="icon-btn" title="Settings">
+          <svg width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1 0 2.83 2 2 0 0 1-2.83 0l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-2 2 2 2 0 0 1-2-2v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83 0 2 2 0 0 1 0-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1-2-2 2 2 0 0 1 2-2h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 0-2.83 2 2 0 0 1 2.83 0l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 2-2 2 2 0 0 1 2 2v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 0 2 2 0 0 1 0 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 2 2 2 2 0 0 1-2 2h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>
+        </button>
+      </div>
+    </header>
+    <div class="center-container" id="clock-container">
+      <div class="clock-widget">
+        <div class="clock-time" id="clock-time">00:00</div>
+        <div class="clock-date" id="clock-date">Saturday, Jan 1</div>
+        <div class="pomo-display" id="pomo-display">Focus: 25:00</div>
+      </div>
+    </div>
+    <footer>
+      <div class="dock">
+        <button id="toggle-music-panel" class="dock-btn">
+          <svg width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path d="M9 18V5l12-2v13"/><circle cx="6" cy="18" r="3"/><circle cx="18" cy="16" r="3"/></svg>
+          <span>Music</span>
+        </button>
+        <button id="toggle-sound-panel" class="dock-btn">
+          <svg width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/><path d="M19.07 4.93a10 10 0 0 1 0 14.14M15.54 8.46a5 5 0 0 1 0 7.07"/></svg>
+          <span>Ambience</span>
+        </button>
+        <button id="toggle-bg-panel" class="dock-btn">
+          <svg width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><rect x="3" y="3" width="18" height="18" rx="2" ry="2"/><circle cx="8.5" cy="8.5" r="1.5"/><polyline points="21 15 16 10 5 21"/></svg>
+          <span>Scenes</span>
+        </button>
+      </div>
+    </footer>
+  </div>
+  <div id="music-panel" class="panel">
+    <div class="panel-header">
+      <div class="panel-title">
+        <svg width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path d="M9 18V5l12-2v13"/><circle cx="6" cy="18" r="3"/><circle cx="18" cy="16" r="3"/></svg>
+        Lo-Fi Music Player
+      </div>
+      <span class="panel-close" id="close-music-panel">✕</span>
+    </div>
+    <div class="music-player-card">
+      <div class="station-info">
+        <div>
+          <div class="station-name" id="station-name">Chill Lo-Fi Radio</div>
+          <div style="font-size: 0.78rem; color: var(--text-muted);" id="station-desc">Endless beats to study/relax</div>
+        </div>
+        <span class="station-status" id="player-status">Stopped</span>
+      </div>
+      <div class="player-controls">
+        <button class="icon-btn" id="prev-station" title="Previous Station" style="width: 36px; height: 36px;">
+          <svg width="16" height="16" fill="currentColor" viewBox="0 0 24 24"><polygon points="19 20 9 12 19 4 19 20"/><line x1="5" y1="19" x2="5" y2="5" stroke="currentColor" stroke-width="2"/></svg>
+        </button>
+        <button class="play-btn-main" id="play-music-btn" title="Play / Pause">
+          <svg id="play-icon" width="20" height="20" fill="currentColor" viewBox="0 0 24 24"><polygon points="5 3 19 12 5 21 5 3"/></svg>
+        </button>
+        <button class="icon-btn" id="next-station" title="Next Station" style="width: 36px; height: 36px;">
+          <svg width="16" height="16" fill="currentColor" viewBox="0 0 24 24"><polygon points="5 4 15 12 5 20 5 4"/><line x1="19" y1="5" x2="19" y2="19" stroke="currentColor" stroke-width="2"/></svg>
+        </button>
+      </div>
+      <div style="display: flex; align-items: center; gap: 10px; margin-top: 6px;">
+        <span style="font-size: 0.8rem; color: var(--text-muted);">Volume</span>
+        <input type="range" id="music-volume" min="0" max="100" value="70">
+      </div>
+    </div>
+  </div>
+  <div id="sound-panel" class="panel">
+    <div class="panel-header">
+      <div class="panel-title">
+        <svg width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/><path d="M15.54 8.46a5 5 0 0 1 0 7.07"/></svg>
+        Atmospheric Sounds
+      </div>
+      <span class="panel-close" id="close-sound-panel">✕</span>
+    </div>
+    <div class="sound-list" id="sound-list"></div>
+  </div>
+  <div id="bg-panel" class="panel">
+    <div class="panel-header">
+      <div class="panel-title">
+        <svg width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path d="M4 16l4.586-4.586a2 2 0 012.828 0L16 16m-2-2l1.586-1.586a2 2 0 012.828 0L20 14m-6-6h.01M6 20h12a2 2 0 002-2V6a2 2 0 00-2-2H6a2 2 0 00-2 2v12a2 2 0 002 2z"/></svg>
+        Scenes & Wallpapers
+      </div>
+      <span class="panel-close" id="close-bg-panel">✕</span>
+    </div>
+    <div class="bg-grid" id="bg-grid"></div>
+    <div class="custom-input-box">
+      <label class="file-upload-label">
+        <input type="file" id="file-bg-input" accept="image/*,.gif" style="display:none;">
+        📂 Upload Custom GIF / Picture
+      </label>
+      <input type="text" id="url-bg-input" class="input-field" placeholder="Or paste GIF image URL and press Enter...">
+    </div>
+  </div>
+  <div id="settings-modal" class="modal-overlay">
+    <div class="modal">
+      <div class="panel-header">
+        <div class="panel-title">Preferences</div>
+        <span class="panel-close" id="close-settings">✕</span>
+      </div>
+      <div class="setting-row">
+        <div>
+          <div class="setting-label">Display Clock</div>
+          <div class="setting-desc">Show center time display</div>
+        </div>
+        <label class="switch">
+          <input type="checkbox" id="setting-clock-toggle" checked>
+          <span class="slider"></span>
+        </label>
+      </div>
+      <div class="setting-row">
+        <div>
+          <div class="setting-label">24-Hour Format</div>
+          <div class="setting-desc">Switch between 12h and 24h</div>
+        </div>
+        <label class="switch">
+          <input type="checkbox" id="setting-24h-toggle">
+          <span class="slider"></span>
+        </label>
+      </div>
+      <div class="setting-row">
+        <div>
+          <div class="setting-label">Show Date</div>
+          <div class="setting-desc">Display weekday and date</div>
+        </div>
+        <label class="switch">
+          <input type="checkbox" id="setting-date-toggle" checked>
+          <span class="slider"></span>
+        </label>
+      </div>
+      <div class="setting-row" style="flex-direction: column; align-items: stretch; gap: 8px;">
+        <div style="display:flex; justify-content:space-between; align-items: center;">
+          <div>
+            <div class="setting-label">Focus Duration</div>
+            <div class="setting-desc">Length of focus session</div>
+          </div>
+          <div style="display:flex; align-items:center; gap: 4px;">
+            <input type="number" id="setting-pomo-min" min="1" max="120" value="25" style="width: 55px; background: rgba(255,255,255,0.1); border: 1px solid rgba(255,255,255,0.2); color: #fff; padding: 4px 6px; border-radius: 6px; text-align: center;">
+            <span style="font-size: 0.85rem; color: var(--text-muted);">min</span>
+          </div>
+        </div>
+      </div>
+      <div class="setting-row" style="flex-direction: column; align-items: stretch; gap: 8px;">
+        <div style="display:flex; justify-content:space-between;">
+          <span class="setting-label">Dim Background</span>
+          <span id="darkness-val" class="setting-desc">35%</span>
+        </div>
+        <input type="range" id="setting-darkness" min="0" max="85" value="35">
+      </div>
+      <div class="setting-row" style="flex-direction: column; align-items: stretch; gap: 8px;">
+        <div style="display:flex; justify-content:space-between;">
+          <span class="setting-label">Background Blur</span>
+          <span id="blur-val" class="setting-desc">0px</span>
+        </div>
+        <input type="range" id="setting-blur" min="0" max="15" value="0">
+      </div>
+    </div>
+  </div>
+  <audio id="audio-stream" crossorigin="anonymous" preload="none"></audio>
+  <script>
+    const STATIONS = [
+      { name: "Chill Lo-Fi", desc: "Smooth relaxed study beats", url: "https://stream.zeno.fm/f3wvbbqmdg8uv" },
+      { name: "Lofi Hip Hop", desc: "Cozy underground beats", url: "https://play.streamafrica.net/lofiradio" }
+    ];
+    let currentStationIdx = 0, isMusicPlaying = false;
+    const audioStream = document.getElementById('audio-stream');
+    const playMusicBtn = document.getElementById('play-music-btn');
+    const playIcon = document.getElementById('play-icon');
+    const stationName = document.getElementById('station-name');
+    const stationDesc = document.getElementById('station-desc');
+    const playerStatus = document.getElementById('player-status');
+    const musicVolume = document.getElementById('music-volume');
+    function updateStationUI() {
+      stationName.textContent = STATIONS[currentStationIdx].name;
+      stationDesc.textContent = STATIONS[currentStationIdx].desc;
+    }
+    function playMusic() {
+      audioStream.src = STATIONS[currentStationIdx].url;
+      playerStatus.textContent = "Connecting...";
+      playerStatus.style.color = "#ffd166";
+      audioStream.play().then(() => {
+        isMusicPlaying = true;
+        playerStatus.textContent = "Playing";
+        playerStatus.style.color = "#4ade80";
+        playIcon.innerHTML = '<rect x="6" y="4" width="4" height="16"/><rect x="14" y="4" width="4" height="16"/>';
+      }).catch(() => {
+        playerStatus.textContent = "Click to Retry";
+        playerStatus.style.color = "#f87171";
+        isMusicPlaying = false;
+      });
+    }
+    function pauseMusic() {
+      audioStream.pause();
+      isMusicPlaying = false;
+      playerStatus.textContent = "Paused";
+      playerStatus.style.color = "var(--text-muted)";
+      playIcon.innerHTML = '<polygon points="5 3 19 12 5 21 5 3"/>';
+    }
+    playMusicBtn.addEventListener('click', () => isMusicPlaying ? pauseMusic() : playMusic());
+    document.getElementById('next-station').addEventListener('click', () => {
+      currentStationIdx = (currentStationIdx + 1) % STATIONS.length;
+      updateStationUI();
+      if(isMusicPlaying) playMusic();
+    });
+    document.getElementById('prev-station').addEventListener('click', () => {
+      currentStationIdx = (currentStationIdx - 1 + STATIONS.length) % STATIONS.length;
+      updateStationUI();
+      if(isMusicPlaying) playMusic();
+    });
+    musicVolume.addEventListener('input', (e) => audioStream.volume = e.target.value / 100);
+    audioStream.volume = 0.7;
+    updateStationUI();
+    const sounds = {
+      rain: { title: "Gentle Rain", icon: "🌧️", url: "https://cdn.pixabay.com/download/audio/2021/08/09/audio_2164a385fe.mp3?filename=light-rain-loop-22933.mp3", audio: null },
+      cafe: { title: "Coffee House", icon: "☕", url: "https://cdn.pixabay.com/download/audio/2022/05/16/audio_db32f741c9.mp3?filename=coffeeshop-ambiance-112662.mp3", audio: null },
+      fireplace: { title: "Campfire Fire", icon: "🔥", url: "https://cdn.pixabay.com/download/audio/2022/01/18/audio_d0a13f69d2.mp3?filename=fireplace-crackling-19888.mp3", audio: null },
+      vinyl: { title: "Vinyl Static", icon: "📻", url: "https://cdn.pixabay.com/download/audio/2022/03/15/audio_c8c83aeb92.mp3?filename=vinyl-record-crackle-100236.mp3", audio: null }
+    };
+    function initSoundPanel() {
+      const list = document.getElementById('sound-list');
+      list.innerHTML = '';
+      Object.entries(sounds).forEach(([key, s]) => {
+        s.audio = new Audio(s.url);
+        s.audio.loop = true;
+        s.audio.volume = 0.5;
+        const item = document.createElement('div');
+        item.className = 'sound-item';
+        item.id = `item-${key}`;
+        item.innerHTML = `
+          <button class="sound-btn" data-sound="${key}">${s.icon}</button>
+          <div class="sound-info">
+            <div class="sound-name"><span>${s.title}</span><span id="val-${key}">50%</span></div>
+            <input type="range" min="0" max="100" value="50" class="volume-slider">
+          </div>
+        `;
+        const toggleSoundState = () => {
+          if (s.audio.paused) {
+            s.audio.play().then(() => {
+              item.classList.add('active');
+            }).catch(() => {});
+          } else {
+            s.audio.pause();
+            item.classList.remove('active');
+          }
+        };
+        item.querySelector('.sound-btn').addEventListener('click', toggleSoundState);
+        item.querySelector('.volume-slider').addEventListener('input', (e) => {
+          const val = e.target.value;
+          document.getElementById(`val-${key}`).textContent = `${val}%`;
+          s.audio.volume = val / 100;
+        });
+        list.appendChild(item);
+      });
+    }
+    const PRESET_BACKGROUNDS = [
+      { id: 'room-rain', title: 'Rainy Room', url: 'https://images.unsplash.com/photo-1518495973542-4542c06a5843?auto=format&fit=crop&w=1920&q=80' },
+      { id: 'coffee-rain', title: 'Warm Cafe', url: 'https://images.unsplash.com/photo-1501339847302-ac426a4a7cbb?auto=format&fit=crop&w=1920&q=80' },
+      { id: 'anime-cafe', title: 'Coffee Bar', url: 'https://images.unsplash.com/photo-1554118811-1e0d58224f24?auto=format&fit=crop&w=1920&q=80' },
+      { id: 'night-study', title: 'Late Study', url: 'https://images.unsplash.com/photo-1513694203232-719a280e022f?auto=format&fit=crop&w=1920&q=80' },
+      { id: 'train-sunset', title: 'Sunset Glow', url: 'https://images.unsplash.com/photo-1534447677768-be436bb09401?auto=format&fit=crop&w=1920&q=80' },
+      { id: 'fireplace-cabin', title: 'Cabin Fire', url: 'https://images.unsplash.com/photo-1542601906990-b4d3fb778b09?auto=format&fit=crop&w=1920&q=80' }
+    ];
+    let currentBg = localStorage.getItem('lofi_bg') || PRESET_BACKGROUNDS[0].url;
+    function applyBackground(url) {
+      currentBg = url;
+      localStorage.setItem('lofi_bg', url);
+      document.getElementById('bg-container').style.backgroundImage = `url('${url}')`;
+      document.querySelectorAll('.bg-card').forEach(card => card.classList.toggle('active', card.dataset.url === url));
+    }
+    function initBackgroundGrid() {
+      const grid = document.getElementById('bg-grid');
+      grid.innerHTML = '';
+      PRESET_BACKGROUNDS.forEach(bg => {
+        const div = document.createElement('div');
+        div.className = `bg-card ${bg.url === currentBg ? 'active' : ''}`;
+        div.style.backgroundImage = `url('${bg.url}')`;
+        div.dataset.url = bg.url;
+        div.addEventListener('click', () => applyBackground(bg.url));
+        grid.appendChild(div);
+      });
+    }
+    document.getElementById('file-bg-input').addEventListener('change', (e) => {
+      const file = e.target.files[0];
+      if(file) {
+        const reader = new FileReader();
+        reader.onload = (event) => applyBackground(event.target.result);
+        reader.readAsDataURL(file);
+      }
+    });
+    document.getElementById('url-bg-input').addEventListener('keydown', (e) => {
+      if(e.key === 'Enter' && e.target.value.trim() !== '') {
+        applyBackground(e.target.value.trim());
+        e.target.value = '';
+      }
+    });
+    let is24Hour = localStorage.getItem('lofi_24h') === 'true';
+    let showClock = localStorage.getItem('lofi_show_clock') !== 'false';
+    let showDate = localStorage.getItem('lofi_show_date') !== 'false';
+    let focusMinutes = parseInt(localStorage.getItem('lofi_focus_minutes')) || 25;
+    let pomoRemaining = focusMinutes * 60, pomoInterval = null, isPomoRunning = false;
+    function updateClock() {
+      const now = new Date();
+      let hours = now.getHours();
+      const minutes = String(now.getMinutes()).padStart(2, '0');
+      if(!is24Hour) hours = hours % 12 || 12;
+      document.getElementById('clock-time').textContent = `${String(hours).padStart(2, '0')}:${minutes}`;
+      document.getElementById('clock-date').textContent = now.toLocaleDateString(undefined, { weekday: 'long', month: 'short', day: 'numeric' });
+    }
+    setInterval(updateClock, 1000);
+    updateClock();
+    function applyClockSettings() {
+      document.getElementById('clock-container').style.display = showClock ? 'block' : 'none';
+      document.getElementById('clock-date').style.display = showDate ? 'block' : 'none';
+      document.getElementById('setting-clock-toggle').checked = showClock;
+      document.getElementById('setting-24h-toggle').checked = is24Hour;
+      document.getElementById('setting-date-toggle').checked = showDate;
+      document.getElementById('setting-pomo-min').value = focusMinutes;
+    }
+    const pomoDisplay = document.getElementById('pomo-display');
+    const timerToggleBtn = document.getElementById('timer-toggle-btn');
+    function resetPomo(mins = focusMinutes) {
+      clearInterval(pomoInterval);
+      isPomoRunning = false;
+      pomoRemaining = mins * 60;
+      pomoDisplay.style.display = 'none';
+      timerToggleBtn.style.color = '';
+      pomoDisplay.textContent = `Focus: ${String(mins).padStart(2, '0')}:00`;
+    }
+    timerToggleBtn.addEventListener('click', () => {
+      if(!isPomoRunning && pomoRemaining === focusMinutes * 60) {
+        isPomoRunning = true;
+        pomoDisplay.style.display = 'block';
+        timerToggleBtn.style.color = '#ffd166';
+        pomoInterval = setInterval(() => {
+          pomoRemaining--;
+          const m = String(Math.floor(pomoRemaining / 60)).padStart(2, '0');
+          const s = String(pomoRemaining % 60).padStart(2, '0');
+          pomoDisplay.textContent = `Focus: ${m}:${s}`;
+          if(pomoRemaining <= 0) {
+            clearInterval(pomoInterval);
+            alert('Focus session complete! Take a break.');
+            resetPomo();
+          }
+        }, 1000);
+      } else if(isPomoRunning) {
+        clearInterval(pomoInterval);
+        isPomoRunning = false;
+        timerToggleBtn.style.color = '';
+      } else {
+        resetPomo();
+      }
+    });
+    document.getElementById('setting-pomo-min').addEventListener('change', (e) => {
+      let val = parseInt(e.target.value);
+      if(isNaN(val) || val < 1) val = 1;
+      if(val > 120) val = 120;
+      focusMinutes = val;
+      e.target.value = val;
+      localStorage.setItem('lofi_focus_minutes', val);
+      resetPomo(val);
+    });
+    const viewport = document.getElementById('viewport');
+    const zenBtn = document.getElementById('zen-btn');
+    const zenRestoreBtn = document.getElementById('zen-restore-btn');
+    function enterZen() {
+      closeAllPanels();
+      viewport.classList.add('zen-hidden');
+      zenRestoreBtn.style.display = 'flex';
+    }
+    function exitZen() {
+      viewport.classList.remove('zen-hidden');
+      zenRestoreBtn.style.display = 'none';
+    }
+    zenBtn.addEventListener('click', enterZen);
+    zenRestoreBtn.addEventListener('click', exitZen);
+    window.addEventListener('keydown', (e) => {
+      if(e.target.tagName === 'INPUT') return;
+      if(e.key === 'h' || e.key === 'H' || e.key === 'Escape') {
+        if(viewport.classList.contains('zen-hidden')) exitZen();
+        else if(e.key === 'h' || e.key === 'H') enterZen();
+      }
+    });
+    const musicPanel = document.getElementById('music-panel');
+    const soundPanel = document.getElementById('sound-panel');
+    const bgPanel = document.getElementById('bg-panel');
+    const settingsModal = document.getElementById('settings-modal');
+    const toggleMusicBtn = document.getElementById('toggle-music-panel');
+    const toggleSoundBtn = document.getElementById('toggle-sound-panel');
+    const toggleBgBtn = document.getElementById('toggle-bg-panel');
+    function closeAllPanels() {
+      musicPanel.classList.remove('open');
+      soundPanel.classList.remove('open');
+      bgPanel.classList.remove('open');
+      toggleMusicBtn.classList.remove('active');
+      toggleSoundBtn.classList.remove('active');
+      toggleBgBtn.classList.remove('active');
+    }
+    toggleMusicBtn.addEventListener('click', (e) => {
+      e.stopPropagation();
+      const open = musicPanel.classList.contains('open');
+      closeAllPanels();
+      if(!open) { musicPanel.classList.add('open'); toggleMusicBtn.classList.add('active'); }
+    });
+    toggleSoundBtn.addEventListener('click', (e) => {
+      e.stopPropagation();
+      const open = soundPanel.classList.contains('open');
+      closeAllPanels();
+      if(!open) { soundPanel.classList.add('open'); toggleSoundBtn.classList.add('active'); }
+    });
+    toggleBgBtn.addEventListener('click', (e) => {
+      e.stopPropagation();
+      const open = bgPanel.classList.contains('open');
+      closeAllPanels();
+      if(!open) { bgPanel.classList.add('open'); toggleBgBtn.classList.add('active'); }
+    });
+    document.getElementById('close-music-panel').addEventListener('click', closeAllPanels);
+    document.getElementById('close-sound-panel').addEventListener('click', closeAllPanels);
+    document.getElementById('close-bg-panel').addEventListener('click', closeAllPanels);
+    document.addEventListener('click', (e) => {
+      if(!musicPanel.contains(e.target) && !soundPanel.contains(e.target) && !bgPanel.contains(e.target) && !toggleMusicBtn.contains(e.target) && !toggleSoundBtn.contains(e.target) && !toggleBgBtn.contains(e.target)) closeAllPanels();
+    });
+    document.getElementById('settings-btn').addEventListener('click', () => settingsModal.classList.add('open'));
+    document.getElementById('close-settings').addEventListener('click', () => settingsModal.classList.remove('open'));
+    settingsModal.addEventListener('click', (e) => { if(e.target === settingsModal) settingsModal.classList.remove('open'); });
+    document.getElementById('setting-clock-toggle').addEventListener('change', (e) => { showClock = e.target.checked; localStorage.setItem('lofi_show_clock', showClock); applyClockSettings(); });
+    document.getElementById('setting-24h-toggle').addEventListener('change', (e) => { is24Hour = e.target.checked; localStorage.setItem('lofi_24h', is24Hour); applyClockSettings(); });
+    document.getElementById('setting-date-toggle').addEventListener('change', (e) => { showDate = e.target.checked; localStorage.setItem('lofi_show_date', showDate); applyClockSettings(); });
+    const darknessInput = document.getElementById('setting-darkness');
+    const blurInput = document.getElementById('setting-blur');
+    const darknessVal = document.getElementById('darkness-val');
+    const blurVal = document.getElementById('blur-val');
+    darknessInput.addEventListener('input', (e) => {
+      const val = e.target.value;
+      darknessVal.textContent = `${val}%`;
+      document.documentElement.style.setProperty('--bg-dim', val / 100);
+      localStorage.setItem('lofi_darkness', val);
+    });
+    blurInput.addEventListener('input', (e) => {
+      const val = e.target.value;
+      blurVal.textContent = `${val}px`;
+      document.documentElement.style.setProperty('--bg-blur', `${val}px`);
+      localStorage.setItem('lofi_blur', val);
+    });
+    const savedDarkness = localStorage.getItem('lofi_darkness') || 35;
+    const savedBlur = localStorage.getItem('lofi_blur') || 0;
+    darknessInput.value = savedDarkness;
+    blurInput.value = savedBlur;
+    darknessVal.textContent = `${savedDarkness}%`;
+    blurVal.textContent = `${savedBlur}px`;
+    document.documentElement.style.setProperty('--bg-dim', savedDarkness / 100);
+    document.documentElement.style.setProperty('--bg-blur', `${savedBlur}px`);
+    applyBackground(currentBg);
+    initBackgroundGrid();
+    initSoundPanel();
+    applyClockSettings();
+  </script>
+</body>
+</html>

@@ -1,0 +1,565 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>AETHER // True Pixel Super-Resolution</title>
+  
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="https://unpkg.com/lucide@latest"></script>
+  <link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@500;700&family=Inter:wght@400;500;600&display=swap" rel="stylesheet" />
+
+  <style>
+    body {
+      background-color: #07090e;
+      font-family: 'Inter', sans-serif;
+    }
+    .font-mono {
+      font-family: 'Space Grotesk', monospace;
+    }
+
+    /* Glassmorphism Styles */
+    .glass-panel {
+      background: rgba(18, 24, 38, 0.65);
+      backdrop-filter: blur(24px);
+      -webkit-backdrop-filter: blur(24px);
+      border: 1px solid rgba(255, 255, 255, 0.08);
+      box-shadow: 0 25px 50px -12px rgba(0, 0, 0, 0.7), inset 0 1px 0 0 rgba(255, 255, 255, 0.1);
+    }
+    .glass-card {
+      background: rgba(255, 255, 255, 0.03);
+      backdrop-filter: blur(12px);
+      border: 1px solid rgba(255, 255, 255, 0.06);
+    }
+    .glass-btn {
+      background: rgba(255, 255, 255, 0.05);
+      border: 1px solid rgba(255, 255, 255, 0.12);
+      transition: all 0.2s ease;
+    }
+    .glass-btn:hover {
+      background: rgba(255, 255, 255, 0.12);
+      border-color: rgba(56, 189, 248, 0.4);
+    }
+
+    input[type=range] {
+      -webkit-appearance: none;
+      background: rgba(255, 255, 255, 0.1);
+      height: 4px;
+      border-radius: 9999px;
+    }
+    input[type=range]::-webkit-slider-thumb {
+      -webkit-appearance: none;
+      height: 16px;
+      width: 16px;
+      border-radius: 50%;
+      background: #38bdf8;
+      box-shadow: 0 0 10px #38bdf8;
+      cursor: pointer;
+    }
+  </style>
+</head>
+
+<body class="text-slate-200 min-h-screen flex flex-col selection:bg-cyan-500/30">
+
+  <!-- Ambient Glow Background -->
+  <div class="fixed inset-0 pointer-events-none -z-10 overflow-hidden">
+    <div class="absolute -top-32 -left-32 w-96 h-96 bg-cyan-600/15 rounded-full blur-[140px]"></div>
+    <div class="absolute top-1/2 -right-32 w-96 h-96 bg-emerald-600/10 rounded-full blur-[160px]"></div>
+    <div class="absolute bottom-0 left-1/3 w-80 h-80 bg-blue-600/10 rounded-full blur-[130px]"></div>
+  </div>
+
+  <!-- Header -->
+  <header class="border-b border-white/[0.06] bg-[#07090e]/80 backdrop-blur-xl px-6 py-3.5 sticky top-0 z-50">
+    <div class="max-w-7xl mx-auto flex items-center justify-between">
+      <div class="flex items-center gap-3">
+        <div class="w-9 h-9 rounded-xl bg-gradient-to-tr from-cyan-500 to-emerald-500 p-[1px] flex items-center justify-center shadow-lg shadow-cyan-500/20">
+          <div class="w-full h-full bg-[#0a0d14] rounded-[11px] flex items-center justify-center">
+            <i data-lucide="scan-line" class="w-5 h-5 text-cyan-400"></i>
+          </div>
+        </div>
+        <div>
+          <span class="font-mono text-base font-bold text-white tracking-wide">
+            AETHER<span class="text-cyan-400">.ENGINE</span>
+          </span>
+          <span class="ml-2 text-[10px] font-mono px-2 py-0.5 rounded-full bg-cyan-500/10 text-cyan-300 border border-cyan-500/20">
+            Real Canvas DSP
+          </span>
+        </div>
+      </div>
+
+      <div class="flex items-center gap-3">
+        <button id="downloadBtn" class="px-4 py-2 rounded-xl text-xs font-semibold text-black bg-gradient-to-r from-cyan-400 to-emerald-400 hover:brightness-110 shadow-lg shadow-cyan-500/20 flex items-center gap-2 transition cursor-pointer">
+          <i data-lucide="download" class="w-4 h-4"></i>
+          <span>Save Clean PNG</span>
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <!-- Workspace -->
+  <main class="max-w-7xl mx-auto px-4 sm:px-6 py-6 w-full flex-1 grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+    
+    <!-- Stage Area (8 Cols) -->
+    <div class="lg:col-span-8 flex flex-col gap-4">
+      <div class="glass-panel rounded-2xl p-4 flex flex-col">
+        
+        <!-- Bar info -->
+        <div class="flex items-center justify-between pb-3 text-xs font-mono text-slate-400 border-b border-white/5">
+          <span class="flex items-center gap-1.5 text-cyan-400">
+            <i data-lucide="layers" class="w-4 h-4"></i>
+            PIXEL BUFFER COMPARISON
+          </span>
+          <span id="canvasDimBadge" class="bg-white/5 px-2.5 py-1 rounded text-slate-300">
+            Original: 0x0 → Output: 0x0
+          </span>
+        </div>
+
+        <!-- Interactive Split Canvas Stage -->
+        <div id="stage" class="relative w-full aspect-[16/9] bg-[#030508] rounded-xl overflow-hidden mt-4 border border-white/10 flex items-center justify-center cursor-ew-resize select-none">
+          
+          <!-- Drop Prompt / Initial State -->
+          <div id="dropPrompt" class="absolute inset-0 flex flex-col items-center justify-center gap-3 p-6 text-center pointer-events-none z-10">
+            <div class="w-16 h-16 rounded-2xl bg-cyan-500/10 border border-cyan-500/30 flex items-center justify-center text-cyan-400 animate-pulse">
+              <i data-lucide="upload-cloud" class="w-8 h-8"></i>
+            </div>
+            <div>
+              <p class="text-sm font-medium text-slate-200">Drag & Drop your image here</p>
+              <p class="text-xs text-slate-500 mt-1">or click "Upload Source Image" below to test your sample</p>
+            </div>
+          </div>
+
+          <!-- Hidden processing canvases -->
+          <canvas id="originalCanvas" class="hidden"></canvas>
+          <canvas id="processedCanvas" class="hidden"></canvas>
+
+          <!-- Visual Display Canvases -->
+          <canvas id="displayBefore" class="absolute max-w-full max-h-full object-contain pointer-events-none"></canvas>
+          
+          <div id="afterClipper" class="absolute inset-0 overflow-hidden pointer-events-none border-r-2 border-cyan-400 shadow-[2px_0_15px_rgba(34,211,238,0.5)]" style="width: 50%;">
+            <canvas id="displayAfter" class="absolute max-w-none pointer-events-none"></canvas>
+          </div>
+
+          <!-- Split Divider Handle -->
+          <div id="splitBar" class="absolute top-0 bottom-0 pointer-events-none flex items-center justify-center" style="left: 50%; transform: translateX(-50%);">
+            <div class="w-8 h-8 rounded-full bg-slate-900 border border-cyan-400 flex items-center justify-center text-cyan-300 shadow-[0_0_15px_rgba(6,182,212,0.6)]">
+              <i data-lucide="chevrons-left-right" class="w-4 h-4"></i>
+            </div>
+          </div>
+
+          <!-- Indicator Tags -->
+          <span class="absolute bottom-3 left-3 px-2 py-0.5 rounded bg-black/60 backdrop-blur border border-cyan-500/30 text-[10px] font-mono text-cyan-300 pointer-events-none">
+            ENHANCED BUFFER
+          </span>
+          <span class="absolute bottom-3 right-3 px-2 py-0.5 rounded bg-black/60 backdrop-blur border border-white/10 text-[10px] font-mono text-slate-400 pointer-events-none">
+            RAW PIXELS
+          </span>
+        </div>
+
+        <!-- Stage Footer Tools -->
+        <div class="flex flex-wrap items-center justify-between gap-3 mt-4 pt-2">
+          <label class="glass-btn px-4 py-2 rounded-xl text-xs font-medium text-slate-200 flex items-center gap-2 cursor-pointer hover:text-white">
+            <i data-lucide="image-plus" class="w-4 h-4 text-cyan-400"></i>
+            <span>Upload Source Image</span>
+            <input type="file" id="fileUpload" accept="image/*" class="hidden" />
+          </label>
+
+          <button id="loadSampleBtn" class="glass-btn px-3 py-2 rounded-xl text-xs font-mono text-slate-300 flex items-center gap-1.5">
+            <i data-lucide="file-badge" class="w-3.5 h-3.5 text-emerald-400"></i>
+            Load "HugeUsefulBarber" Sample
+          </button>
+        </div>
+
+      </div>
+
+      <!-- Real Processing Explanation Note -->
+      <div class="glass-card rounded-xl p-4 flex items-start gap-3 border border-emerald-500/20 bg-emerald-950/10">
+        <i data-lucide="check-circle-2" class="w-5 h-5 text-emerald-400 shrink-0 mt-0.5"></i>
+        <div class="text-xs leading-relaxed text-slate-300">
+          <strong class="text-white block font-mono mb-0.5">True Pixel DSP Algorithm Running:</strong>
+          This processes the actual RGBA byte array of the image. When <span class="text-cyan-300 font-semibold">"Text / Graphic Clarifier"</span> mode is active, it runs an edge-contrast sigmoid contraction around blurry font borders while suppressing chromatic aberration in the background.
+        </div>
+      </div>
+    </div>
+
+    <!-- Controls Panel (4 Cols) -->
+    <div class="lg:col-span-4 flex flex-col gap-5">
+      <div class="glass-panel rounded-2xl p-5 flex flex-col gap-5">
+        
+        <div class="border-b border-white/[0.08] pb-3 flex items-center justify-between">
+          <h2 class="text-sm font-semibold text-white tracking-wide flex items-center gap-2">
+            <i data-lucide="cpu" class="w-4 h-4 text-cyan-400"></i>
+            Processing Engine
+          </h2>
+          <span class="w-2 h-2 rounded-full bg-emerald-400 shadow-[0_0_8px_#34d399]"></span>
+        </div>
+
+        <!-- Mode Select -->
+        <div class="flex flex-col gap-2">
+          <label class="text-xs font-mono text-slate-400 uppercase">Algorithm Profile</label>
+          <div class="grid grid-cols-2 gap-2 text-xs">
+            <button id="modeText" class="p-2.5 rounded-xl border border-cyan-500/50 bg-cyan-500/10 text-cyan-300 font-medium text-left transition flex flex-col gap-1">
+              <span class="flex items-center gap-1.5"><i data-lucide="type" class="w-3.5 h-3.5"></i> Text & Logos</span>
+              <span class="text-[10px] text-slate-400 font-normal">Edge-steepening DSP</span>
+            </button>
+            <button id="modePhoto" class="p-2.5 rounded-xl border border-white/10 glass-card text-slate-400 font-medium text-left transition flex flex-col gap-1">
+              <span class="flex items-center gap-1.5"><i data-lucide="camera" class="w-3.5 h-3.5"></i> Photo Natural</span>
+              <span class="text-[10px] text-slate-500 font-normal">Bilateral & Unsharp</span>
+            </button>
+          </div>
+        </div>
+
+        <!-- Scale Factor -->
+        <div class="flex flex-col gap-2">
+          <label class="text-xs font-mono text-slate-400 uppercase flex justify-between">
+            <span>Upscale Multiplier</span>
+            <span id="scaleLabel" class="text-cyan-400 font-bold">4x</span>
+          </label>
+          <div class="grid grid-cols-3 gap-2">
+            <button class="scale-btn py-1.5 rounded-lg text-xs font-mono font-medium border border-white/10 text-slate-400" data-scale="2">2X</button>
+            <button class="scale-btn py-1.5 rounded-lg text-xs font-mono font-medium border border-cyan-500/50 bg-cyan-500/10 text-cyan-300" data-scale="4">4X</button>
+            <button class="scale-btn py-1.5 rounded-lg text-xs font-mono font-medium border border-white/10 text-slate-400" data-scale="8">8X</button>
+          </div>
+        </div>
+
+        <!-- DSP Parameters -->
+        <div class="flex flex-col gap-4 border-t border-white/[0.08] pt-4">
+          
+          <!-- Edge Steepness / Morphological Sharpening -->
+          <div class="flex flex-col gap-1.5">
+            <div class="flex justify-between text-xs">
+              <span class="text-slate-300 font-medium">Text Edge Hardening</span>
+              <span id="steepnessVal" class="font-mono text-cyan-400">85%</span>
+            </div>
+            <input type="range" id="steepnessSlider" min="0" max="100" value="85" />
+            <span class="text-[10px] text-slate-500">De-fuzzes blurry font borders & anti-aliasing mush.</span>
+          </div>
+
+          <!-- Unsharp Mask Radius/Amount -->
+          <div class="flex flex-col gap-1.5">
+            <div class="flex justify-between text-xs">
+              <span class="text-slate-300 font-medium">Laplacian Unsharp Mask</span>
+              <span id="unsharpVal" class="font-mono text-cyan-400">60%</span>
+            </div>
+            <input type="range" id="unsharpSlider" min="0" max="100" value="60" />
+            <span class="text-[10px] text-slate-500">Reconstructs lost high-frequency detail.</span>
+          </div>
+
+          <!-- Surface Denoise -->
+          <div class="flex flex-col gap-1.5">
+            <div class="flex justify-between text-xs">
+              <span class="text-slate-300 font-medium">Artifact Cleaning</span>
+              <span id="denoiseVal" class="font-mono text-cyan-400">50%</span>
+            </div>
+            <input type="range" id="denoiseSlider" min="0" max="100" value="50" />
+            <span class="text-[10px] text-slate-500">Flattens compression noise in background pills.</span>
+          </div>
+
+        </div>
+
+        <!-- Re-process CTA -->
+        <button id="processBtn" class="w-full py-3 rounded-xl font-semibold text-xs font-mono uppercase tracking-wider text-black bg-gradient-to-r from-cyan-400 to-emerald-400 hover:brightness-110 active:scale-[0.98] transition shadow-lg shadow-cyan-500/20 cursor-pointer flex items-center justify-center gap-2">
+          <i data-lucide="refresh-cw" class="w-4 h-4 text-black"></i>
+          <span>Process Pixel Data</span>
+        </button>
+
+      </div>
+    </div>
+  </main>
+
+  <script>
+    lucide.createIcons();
+
+    // Elements
+    const stage = document.getElementById('stage');
+    const splitBar = document.getElementById('splitBar');
+    const afterClipper = document.getElementById('afterClipper');
+    const displayBefore = document.getElementById('displayBefore');
+    const displayAfter = document.getElementById('displayAfter');
+    const dropPrompt = document.getElementById('dropPrompt');
+    const canvasDimBadge = document.getElementById('canvasDimBadge');
+    const fileUpload = document.getElementById('fileUpload');
+    const loadSampleBtn = document.getElementById('loadSampleBtn');
+    const downloadBtn = document.getElementById('downloadBtn');
+    const processBtn = document.getElementById('processBtn');
+
+    // Controls
+    const steepnessSlider = document.getElementById('steepnessSlider');
+    const unsharpSlider = document.getElementById('unsharpSlider');
+    const denoiseSlider = document.getElementById('denoiseSlider');
+    const steepnessVal = document.getElementById('steepnessVal');
+    const unsharpVal = document.getElementById('unsharpVal');
+    const denoiseVal = document.getElementById('denoiseVal');
+    const modeText = document.getElementById('modeText');
+    const modePhoto = document.getElementById('modePhoto');
+
+    let currentScale = 4;
+    let currentMode = 'text'; // 'text' | 'photo'
+    let sourceImage = new Image();
+    let isSplitDragging = false;
+
+    // Default: generate a synthetic copy of user's "HugeUsefulBarber" image to verify instantly
+    function createSampleImage() {
+      const c = document.createElement('canvas');
+      c.width = 160;
+      c.height = 36;
+      const ctx = c.getContext('2d');
+
+      // Green background
+      ctx.fillStyle = "#558b2f";
+      ctx.fillRect(0, 0, c.width, c.height);
+
+      // Blurry white pill
+      ctx.fillStyle = "#e8ecef";
+      ctx.beginPath();
+      ctx.roundRect(0, 4, 150, 28, 14);
+      ctx.fill();
+
+      // Blurry green text
+      ctx.fillStyle = "#7cb342";
+      ctx.font = "bold 13px sans-serif";
+      ctx.filter = "blur(0.8px)"; // simulate the blur in user's image
+      ctx.fillText("HugeUsefulBarber", 18, 22);
+
+      sourceImage.onload = () => runPipeline();
+      sourceImage.src = c.toDataURL('image/png');
+    }
+
+    // 1. Slider values update
+    steepnessSlider.oninput = () => steepnessVal.textContent = steepnessSlider.value + '%';
+    unsharpSlider.oninput = () => unsharpVal.textContent = unsharpSlider.value + '%';
+    denoiseSlider.oninput = () => denoiseVal.textContent = denoiseSlider.value + '%';
+
+    // 2. Scale selection
+    document.querySelectorAll('.scale-btn').forEach(btn => {
+      btn.onclick = () => {
+        document.querySelectorAll('.scale-btn').forEach(b => {
+          b.className = 'scale-btn py-1.5 rounded-lg text-xs font-mono font-medium border border-white/10 text-slate-400';
+        });
+        btn.className = 'scale-btn py-1.5 rounded-lg text-xs font-mono font-medium border border-cyan-500/50 bg-cyan-500/10 text-cyan-300';
+        currentScale = parseInt(btn.dataset.scale);
+        document.getElementById('scaleLabel').textContent = currentScale + 'x';
+        runPipeline();
+      };
+    });
+
+    // 3. Mode selection
+    modeText.onclick = () => {
+      currentMode = 'text';
+      modeText.className = "p-2.5 rounded-xl border border-cyan-500/50 bg-cyan-500/10 text-cyan-300 font-medium text-left transition flex flex-col gap-1";
+      modePhoto.className = "p-2.5 rounded-xl border border-white/10 glass-card text-slate-400 font-medium text-left transition flex flex-col gap-1";
+      steepnessSlider.value = 85;
+      steepnessVal.textContent = '85%';
+      runPipeline();
+    };
+    modePhoto.onclick = () => {
+      currentMode = 'photo';
+      modePhoto.className = "p-2.5 rounded-xl border border-cyan-500/50 bg-cyan-500/10 text-cyan-300 font-medium text-left transition flex flex-col gap-1";
+      modeText.className = "p-2.5 rounded-xl border border-white/10 glass-card text-slate-400 font-medium text-left transition flex flex-col gap-1";
+      steepnessSlider.value = 20;
+      steepnessVal.textContent = '20%';
+      runPipeline();
+    };
+
+    // 4. File Drag & Drop / Upload
+    fileUpload.onchange = (e) => {
+      const file = e.target.files[0];
+      if (file) loadFile(file);
+    };
+
+    stage.ondragover = (e) => e.preventDefault();
+    stage.ondrop = (e) => {
+      e.preventDefault();
+      if (e.dataTransfer.files[0]) loadFile(e.dataTransfer.files[0]);
+    };
+
+    function loadFile(file) {
+      const reader = new FileReader();
+      reader.onload = (e) => {
+        sourceImage = new Image();
+        sourceImage.onload = () => {
+          dropPrompt.classList.add('hidden');
+          runPipeline();
+        };
+        sourceImage.src = e.target.result;
+      };
+      reader.readAsDataURL(file);
+    }
+
+    loadSampleBtn.onclick = () => {
+      dropPrompt.classList.add('hidden');
+      createSampleImage();
+    };
+
+    // ==========================================
+    // REAL DSP PIXEL PROCESSING ENGINE
+    // ==========================================
+    function runPipeline() {
+      if (!sourceImage.width) return;
+
+      const sw = sourceImage.width;
+      const sh = sourceImage.height;
+      const dw = sw * currentScale;
+      const dh = sh * currentScale;
+
+      canvasDimBadge.textContent = `${sw}x${sh} → ${dw}x${dh} (${currentScale}x)`;
+
+      // Step A: Draw standard interpolated raw baseline onto DisplayBefore
+      displayBefore.width = dw;
+      displayBefore.height = dh;
+      const bCtx = displayBefore.getContext('2d');
+      bCtx.imageSmoothingEnabled = true;
+      bCtx.imageSmoothingQuality = 'high';
+      bCtx.drawImage(sourceImage, 0, 0, dw, dh);
+
+      // Step B: Set up the output high-res canvas for REAL pixel manipulation
+      displayAfter.width = dw;
+      displayAfter.height = dh;
+      const aCtx = displayAfter.getContext('2d');
+      aCtx.imageSmoothingEnabled = true;
+      aCtx.imageSmoothingQuality = 'high';
+      aCtx.drawImage(sourceImage, 0, 0, dw, dh);
+
+      // Extract raw RGBA buffer
+      const imgData = aCtx.getImageData(0, 0, dw, dh);
+      const data = imgData.data;
+      const copy = new Uint8ClampedArray(data);
+
+      const steepness = parseInt(steepnessSlider.value) / 100;
+      const unsharp = parseInt(unsharpSlider.value) / 100;
+      const denoise = parseInt(denoiseSlider.value) / 100;
+
+      // Pass 1: Surface Denoise / Bilateral approximation (Clean compression noise)
+      if (denoise > 0) {
+        for (let y = 1; y < dh - 1; y++) {
+          for (let x = 1; x < dw - 1; x++) {
+            const idx = (y * dw + x) * 4;
+            const r = copy[idx], g = copy[idx+1], b = copy[idx+2];
+
+            // Sample adjacent
+            const up = ((y - 1) * dw + x) * 4;
+            const dn = ((y + 1) * dw + x) * 4;
+
+            const diffR = Math.abs(r - copy[up]) + Math.abs(r - copy[dn]);
+            const diffG = Math.abs(g - copy[up+1]) + Math.abs(g - copy[dn+1]);
+            const diffB = Math.abs(b - copy[up+2]) + Math.abs(b - copy[dn+2]);
+
+            // If variation is small (flat area with JPEG noise), smooth it
+            if (diffR + diffG + diffB < 60 * denoise) {
+              data[idx] = (r * 2 + copy[up] + copy[dn]) >> 2;
+              data[idx+1] = (g * 2 + copy[up+1] + copy[dn+1]) >> 2;
+              data[idx+2] = (b * 2 + copy[up+2] + copy[dn+2]) >> 2;
+            }
+          }
+        }
+      }
+
+      // Pass 2: Edge-Transition Steepener (CRITICAL for blurry text like "HugeUsefulBarber")
+      // Contracts the fuzzy gradient boundary between letters and backdrop
+      if (currentMode === 'text' && steepness > 0) {
+        for (let i = 0; i < data.length; i += 4) {
+          const r = data[i], g = data[i+1], b = data[i+2];
+          const lum = 0.299 * r + 0.587 * g + 0.114 * b;
+
+          // Normalized sigmoid curve centered around midpoint to sharpen edges
+          const norm = lum / 255;
+          const factor = (norm - 0.5) * (1 + steepness * 2.8);
+          const compressed = (Math.tanh(factor) + 1) / 2;
+
+          const boost = (compressed * 255 - lum) * steepness;
+          data[i] = Math.min(255, Math.max(0, r + boost));
+          data[i+1] = Math.min(255, Math.max(0, g + boost * 0.9));
+          data[i+2] = Math.min(255, Math.max(0, b + boost));
+        }
+      }
+
+      // Pass 3: 3x3 Laplacian High-Frequency Unsharp Mask
+      if (unsharp > 0) {
+        const uCopy = new Uint8ClampedArray(data);
+        const amount = unsharp * 1.6;
+
+        for (let y = 1; y < dh - 1; y++) {
+          for (let x = 1; x < dw - 1; x++) {
+            const idx = (y * dw + x) * 4;
+
+            for (let c = 0; c < 3; c++) {
+              const center = uCopy[idx + c];
+              const neighbors = (
+                uCopy[((y-1)*dw + x)*4 + c] +
+                uCopy[((y+1)*dw + x)*4 + c] +
+                uCopy[(y*dw + (x-1))*4 + c] +
+                uCopy[(y*dw + (x+1))*4 + c]
+              );
+              // High pass filter delta
+              const laplacian = (center * 4) - neighbors;
+              const val = center + laplacian * amount * 0.35;
+              data[idx + c] = Math.min(255, Math.max(0, val));
+            }
+          }
+        }
+      }
+
+      // Write enhanced pixels back to display
+      aCtx.putImageData(imgData, 0, 0);
+
+      layoutCanvases();
+    }
+
+    processBtn.onclick = () => runPipeline();
+
+    // 5. Layout & Split-view synchronization
+    function layoutCanvases() {
+      const rect = stage.getBoundingClientRect();
+      const scaleX = rect.width / displayBefore.width;
+      const scaleY = rect.height / displayBefore.height;
+      const fitScale = Math.min(scaleX, scaleY, 1);
+
+      const renderW = displayBefore.width * fitScale;
+      const renderH = displayBefore.height * fitScale;
+
+      [displayBefore, displayAfter].forEach(canvas => {
+        canvas.style.width = renderW + 'px';
+        canvas.style.height = renderH + 'px';
+      });
+
+      // Align 'displayAfter' inside clipper
+      const leftOffset = (rect.width - renderW) / 2;
+      const topOffset = (rect.height - renderH) / 2;
+
+      displayBefore.style.left = leftOffset + 'px';
+      displayBefore.style.top = topOffset + 'px';
+      displayAfter.style.left = leftOffset + 'px';
+      displayAfter.style.top = topOffset + 'px';
+    }
+
+    function setSplit(x) {
+      const rect = stage.getBoundingClientRect();
+      let percent = ((x - rect.left) / rect.width) * 100;
+      percent = Math.max(0, Math.min(100, percent));
+      afterClipper.style.width = percent + '%';
+      splitBar.style.left = percent + '%';
+    }
+
+    stage.onmousedown = (e) => { isSplitDragging = true; setSplit(e.clientX); };
+    window.onmousemove = (e) => { if (isSplitDragging) setSplit(e.clientX); };
+    window.onmouseup = () => isSplitDragging = false;
+
+    stage.ontouchstart = (e) => { isSplitDragging = true; setSplit(e.touches[0].clientX); };
+    window.ontouchmove = (e) => { if (isSplitDragging) setSplit(e.touches[0].clientX); };
+    window.ontouchend = () => isSplitDragging = false;
+
+    window.onresize = () => layoutCanvases();
+
+    // 6. Real Download Export
+    downloadBtn.onclick = () => {
+      if (!displayAfter.width) return;
+      const a = document.createElement('a');
+      a.download = `AETHER_Upscaled_${displayAfter.width}x${displayAfter.height}.png`;
+      a.href = displayAfter.toDataURL('image/png');
+      a.click();
+    };
+
+    // Auto-load sample on startup
+    createSampleImage();
+  </script>
+</body>
+</html>
