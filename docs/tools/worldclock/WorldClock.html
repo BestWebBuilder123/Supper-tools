@@ -1,0 +1,333 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Earth Curve Clock Suite</title>
+
+<style>
+    body {
+        margin: 0;
+        font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto;
+        background: #000;
+        color: #fff;
+        height: 100vh;
+        overflow: hidden;
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        justify-content: center;
+    }
+
+    /* EARTH HALF-CURVE BACKGROUND */
+    .earth-bg {
+        position: absolute;
+        top: 95%;
+        left: 50%;
+        transform: translate(-50%, -50%);
+        filter: grayscale(100%) blur(5px);
+    }
+
+    .earth-bg img {
+        width: 1500px;
+        height: 700px;
+    }
+
+    /* MAIN CARD */
+    .card {
+        position: relative;
+        z-index: 5;
+        background: rgba(255,255,255,0.08);
+        backdrop-filter: blur(25px);
+        border-radius: 22px;
+        border: 1px solid rgba(255,255,255,0.15);
+        box-shadow: 0 8px 30px rgba(0,0,0,0.5);
+        padding: 30px;
+        width: 80%;
+        max-width: 453px;
+        text-align: left;
+        display: flex;
+        flex-direction: column;
+        gap: 20px;
+    }
+
+    .mode-title {
+        font-size: clamp(26px, 6vw, 40px);
+        font-weight: 300;
+        text-align: left;
+        margin-bottom: 10px;
+    }
+
+    .display {
+        font-size: clamp(40px, 7vw, 70px);
+        font-weight: 300;
+        text-align: center;
+        margin-bottom: 10px;
+    }
+
+    /* INPUTS */
+    select, input {
+        width: 100%;
+        padding: 12px;
+        border-radius: 14px;
+        background: rgba(255,255,255,0.1);
+        border: 1px solid rgba(255,255,255,0.2);
+        color: black;
+        font-size: 16px;
+        margin-bottom: 15px;
+    }
+
+    .timer-inputs {
+        display: flex;
+        justify-content: center;
+        gap: 10px;
+        margin-bottom: 15px;
+    }
+
+    .timer-inputs input {
+        width: 80px;
+        font-size: 20px;
+        text-align: center;
+    }
+
+    .controls {
+        text-align: center;
+    }
+
+    .controls button {
+        background: rgba(255,255,255,0.1);
+        border: none;
+        padding: 12px 22px;
+        border-radius: 14px;
+        color: #fff;
+        font-size: 16px;
+        margin: 5px;
+        transition: .25s;
+    }
+
+    .controls button:hover {
+        background: rgba(255,255,255,0.2);
+        cursor: pointer;
+    }
+
+    /* BOTTOM MODE SWITCHER */
+    .mode-switcher {
+        position: absolute;
+        bottom: 20px;
+        left: 50%;
+        transform: translateX(-50%);
+        display: flex;
+        gap: 25px;
+        background: rgba(255,255,255,0.12);
+        backdrop-filter: blur(25px);
+        padding: 14px 28px;
+        border-radius: 30px;
+        border: 1px solid rgba(255,255,255,0.2);
+        box-shadow: 0 8px 25px rgba(0,0,0,0.4);
+        z-index: 10;
+    }
+
+    .mode-switcher button {
+        background: none;
+        border: none;
+        color: #aaa;
+        font-size: 18px;
+        transition: .25s;
+    }
+
+    .mode-switcher button.active {
+        color: #fff;
+        transform: scale(1.15);
+    }
+
+</style>
+</head>
+<body>
+
+<div class="earth-bg"><img src="globe.png"></div>
+
+<div class="card">
+
+    <!-- WORLD CLOCK -->
+    <div id="worldclock" class="mode active">
+        <div class="mode-title">World Clock</div>
+
+        <select id="timezoneSelect">
+            <option value="UTC">UTC</option>
+            <option value="America/New_York">New York</option>
+            <option value="America/Los_Angeles">Los Angeles</option>
+            <option value="Europe/London">London</option>
+            <option value="Europe/Paris">Paris</option>
+            <option value="Asia/Tokyo">Tokyo</option>
+            <option value="Asia/Singapore">Singapore</option>
+            <option value="Australia/Sydney">Sydney</option>
+        </select>
+
+        <select id="formatToggle">
+            <option value="24">24‑Hour Format</option>
+            <option value="12">12‑Hour Format</option>
+        </select>
+
+        <div class="display" id="worldClockDisplay"></div>
+    </div>
+
+    <!-- TIMER -->
+    <div id="timer" class="mode" style="display:none;">
+        <div class="mode-title">Timer</div>
+
+        <div class="timer-inputs">
+            <input id="tHours" type="number" min="0" max="99" placeholder="HH">
+            <input id="tMinutes" type="number" min="0" max="59" placeholder="MM">
+            <input id="tSeconds" type="number" min="0" max="59" placeholder="SS">
+        </div>
+
+        <div class="controls">
+            <button id="timerSet">Set</button>
+            <button id="timerStart">Start</button>
+            <button id="timerStop">Stop</button>
+            <button id="timerReset">Reset</button>
+        </div>
+
+        <div class="display" id="timerDisplay">00:00:00</div>
+    </div>
+
+    <!-- STOPWATCH -->
+    <div id="stopwatch" class="mode" style="display:none;">
+        <div class="mode-title">Stopwatch</div>
+
+        <div class="display" id="stopwatchDisplay">00:00:00.00</div>
+
+        <div class="controls">
+            <button id="swStart">Start</button>
+            <button id="swStop">Stop</button>
+            <button id="swReset">Reset</button>
+        </div>
+    </div>
+
+</div>
+
+<!-- MODE SWITCHER -->
+<div class="mode-switcher">
+    <button class="switch active" data-target="worldclock">World Clock</button>
+    <button class="switch" data-target="timer">Timer</button>
+    <button class="switch" data-target="stopwatch">Stopwatch</button>
+</div>
+
+<script>
+/* MODE SWITCHING */
+document.querySelectorAll(".switch").forEach(btn => {
+    btn.addEventListener("click", () => {
+        document.querySelectorAll(".switch").forEach(b => b.classList.remove("active"));
+        btn.classList.add("active");
+
+        document.querySelectorAll(".mode").forEach(m => m.style.display = "none");
+        document.getElementById(btn.dataset.target).style.display = "block";
+    });
+});
+
+/* WORLD CLOCK */
+function updateWorldClock() {
+    const tz = document.getElementById("timezoneSelect").value;
+    const format = document.getElementById("formatToggle").value;
+
+    const now = new Date().toLocaleString("en-US", {
+        timeZone: tz,
+        hour12: format === "12"
+    });
+
+    const d = new Date(now);
+
+    const timeString = d.toLocaleTimeString("en-US", {
+        hour12: format === "12",
+        hour: "2-digit",
+        minute: "2-digit",
+        second: "2-digit"
+    });
+
+    document.getElementById("worldClockDisplay").textContent = timeString;
+}
+setInterval(updateWorldClock, 1000);
+
+/* TIMER */
+let timerInterval;
+let timerTotalMs = 0;
+
+function updateTimerDisplay() {
+    let total = timerTotalMs / 1000;
+    let hrs = String(Math.floor(total / 3600)).padStart(2, "0");
+    let mins = String(Math.floor((total % 3600) / 60)).padStart(2, "0");
+    let secs = String(Math.floor(total % 60)).padStart(2, "0");
+
+    document.getElementById("timerDisplay").textContent =
+        `${hrs}:${mins}:${secs}`;
+}
+
+document.getElementById("timerSet").onclick = () => {
+    let h = parseInt(document.getElementById("tHours").value || 0);
+    let m = parseInt(document.getElementById("tMinutes").value || 0);
+    let s = parseInt(document.getElementById("tSeconds").value || 0);
+
+    timerTotalMs = (h * 3600 + m * 60 + s) * 1000;
+    updateTimerDisplay();
+};
+
+document.getElementById("timerStart").onclick = () => {
+    if (!timerInterval && timerTotalMs > 0) {
+        timerInterval = setInterval(() => {
+            timerTotalMs -= 1000;
+            if (timerTotalMs <= 0) {
+                timerTotalMs = 0;
+                clearInterval(timerInterval);
+                timerInterval = null;
+            }
+            updateTimerDisplay();
+        }, 1000);
+    }
+};
+
+document.getElementById("timerStop").onclick = () => {
+    clearInterval(timerInterval);
+    timerInterval = null;
+};
+
+document.getElementById("timerReset").onclick = () => {
+    timerTotalMs = 0;
+    updateTimerDisplay();
+};
+
+/* STOPWATCH */
+let swInterval;
+let swMs = 0;
+
+function updateStopwatchDisplay() {
+    let hrs = String(Math.floor(swMs / 3600000)).padStart(2, "0");
+    let mins = String(Math.floor((swMs % 3600000) / 60000)).padStart(2, "0");
+    let secs = String(Math.floor((swMs % 60000) / 1000)).padStart(2, "0");
+    let ms = String(Math.floor((swMs % 1000) / 10)).padStart(2, "0");
+
+    document.getElementById("stopwatchDisplay").textContent =
+        `${hrs}:${mins}:${secs}.${ms}`;
+}
+
+document.getElementById("swStart").onclick = () => {
+    if (!swInterval) {
+        swInterval = setInterval(() => {
+            swMs += 10;
+            updateStopwatchDisplay();
+        }, 10);
+    }
+};
+
+document.getElementById("swStop").onclick = () => {
+    clearInterval(swInterval);
+    swInterval = null;
+};
+
+document.getElementById("swReset").onclick = () => {
+    swMs = 0;
+    updateStopwatchDisplay();
+};
+</script>
+
+</body>
+</html>
